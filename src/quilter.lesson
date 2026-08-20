@@ -1,0 +1,224 @@
+! =============================================================================
+! QUILTER — Quilt in Tutor (the 1970s PLATO authoring language)
+! =============================================================================
+! This lesson implements a minimal Quilt cell system in PLATO Tutor.
+! Each cell is a unit. The reactive graph is the arrow chain.
+! Heavy computation goes to Fortran via `do fortran` calls.
+! =============================================================================
+
+lesson quilter
+  ! -----------------------------------------------------------------------------
+  ! The main unit: this is the entry point of the Quilt sheet.
+  ! In a real Tutor app, the lesson would be loaded by other lessons.
+  ! -----------------------------------------------------------------------------
+  unit main
+    arrow :init if 1
+    arrow :run
+
+  ! -----------------------------------------------------------------------------
+  ! INIT: Set up the global cell state. In modern Quilt, this is the
+  ! sheet definition. In Tutor, this is a sequence of assignments.
+  ! -----------------------------------------------------------------------------
+  unit init
+    ! === Value cells (the inputs) ===
+    ! In TypeScript: { path: 'income', kind: 'value', value: 5000 }
+    ! In Tutor: a global variable named $income
+    $income = 5000
+    $expenses = 2500
+    $tax_rate = 0.20
+
+    ! === Formula cells (the computations) ===
+    ! In TypeScript: { path: 'tax', kind: 'formula', fn: (ctx) => ctx.income * ctx.tax_rate }
+    ! In Tutor: a Fortran call. The result goes into $tax.
+    ! do fortran.compute_tax ($income, $tax_rate, $tax)
+
+    ! === Listener cells (the reactions) ===
+    ! In TypeScript: { path: 'on_income_change', kind: 'listener', listens: 'income', fn: ... }
+    ! In Tutor: an arrow chain that watches the value and runs a unit.
+    arrow :watch_income
+
+  ! -----------------------------------------------------------------------------
+  ! WATCH: This is the reactive loop. Tutor has no callbacks, so we poll.
+  ! Each `arrow` checks a value and branches accordingly. The lesson cycles
+  ! through these units on every "tick" (every PLATO time slice, ~100ms).
+  ! -----------------------------------------------------------------------------
+  unit watch_income
+    arrow :on_income_change if $income != $last_seen_income
+    arrow :watch_expenses
+
+  unit watch_expenses
+    arrow :on_expense_change if $expenses != $last_seen_expenses
+    arrow :run
+
+  ! -----------------------------------------------------------------------------
+  ! LISTENER: This is what runs when income changes.
+  ! In TypeScript, the listener fn is called automatically by the engine.
+  ! In Tutor, the listener is a unit that runs when the arrow fires.
+  ! -----------------------------------------------------------------------------
+  unit on_income_change
+    $last_seen_income = $income
+    ! do fortran.compute_tax ($income, $tax_rate, $tax)
+    arrow :run
+
+  unit on_expense_change
+    $last_seen_expenses = $expenses
+    ! do fortran.compute_savings ($income, $expenses, $tax, $savings)
+    arrow :run
+
+  ! -----------------------------------------------------------------------------
+  ! RUN: The main computation step. This is the "reactive evaluation" of the
+  ! Quilt graph. Every formula cell that depends on the changed inputs is
+  ! recomputed in dependency order.
+  ! -----------------------------------------------------------------------------
+  unit run
+    ! do fortran.compute_tax ($income, $tax_rate, $tax)
+    ! do fortran.compute_savings ($income, $expenses, $tax, $savings)
+    ! do fortran.compute_savings_rate ($savings, $income, $savings_rate)
+
+    ! === Show the cells to the user ===
+    text "================================"
+    text "  QUILT CELL GRAPH STATE"
+    text "================================"
+    text "VALUE  income       = $income"
+    text "VALUE  expenses     = $expenses"
+    text "VALUE  tax_rate     = $tax_rate"
+    text "FORMULA tax         = $tax"
+    text "FORMULA savings     = $savings"
+    text "FORMULA savings_rate= $savings_rate"
+    text "================================"
+    text "Enter new income (or 0 to keep):"
+
+    ! === Read next input (the user can change a value) ===
+    answer $next_income, 0
+
+    if $next_income > 0
+      $income = $next_income
+      arrow :on_income_change
+    else
+      arrow :watch_income
+    end
+
+  ! -----------------------------------------------------------------------------
+  ! The "room" — multi-user cells. In PLATO, every user in the same room
+  ! sees every other user's state. There's no API, no federation, no WebSocket.
+  ! The terminal hardware is the synchronization layer.
+  ! -----------------------------------------------------------------------------
+  ! NOTE: This is implicit in Tutor. There's no code for it. The fact that
+  ! you can see another user's $income is a feature of the PLATO system,
+  ! not a feature of Tutor. In modern Quilt, we have to add this back via
+  ! quilt-mesh, quilt-fleet, or quilt-agent.
+end
+
+
+! =============================================================================
+! LESSON: A 2-cell reactive graph
+! This lesson implements the simplest possible Quilt: two value cells, one
+! formula cell that combines them. When either value changes, the formula
+! recomputes.
+! =============================================================================
+
+lesson reactive_2
+  unit main
+    $a = 1
+    $b = 2
+    arrow :compute
+    arrow :wait_change
+
+  unit compute
+    ! $c = $a + $b
+    text "a=$a  b=$b  c=$a+$b=$c"
+    arrow :wait_change
+
+  unit wait_change
+    text "Enter new a:"
+    answer $new_a, 0
+    if $new_a != $a
+      $a = $new_a
+      arrow :compute
+    else
+      text "Enter new b:"
+      answer $new_b, 0
+      if $new_b != $b
+        $b = $new_b
+        arrow :compute
+      end
+    end
+    arrow :wait_change
+end
+
+
+! =============================================================================
+! LESSON: A 3-cell graph with a listener
+! Three value cells feed a formula, and a listener watches the formula
+! and prints when it changes. The listener is implemented as a unit that
+! checks if the formula's value differs from the last seen value.
+! =============================================================================
+
+lesson reactive_3_with_listener
+  unit main
+    $x = 1
+    $y = 2
+    $z = 3
+    $last_y_sum = -1
+    arrow :compute
+    arrow :watch
+
+  unit compute
+    ! $sum = $x + $y + $z
+    text "x=$x  y=$y  z=$z  sum=$sum"
+    arrow :watch
+
+  unit watch
+    arrow :on_sum_change if $sum != $last_y_sum
+    arrow :wait_input
+
+  unit on_sum_change
+    $last_y_sum = $sum
+    text "*** LISTENER FIRED: sum changed to $sum ***"
+    arrow :wait_input
+
+  unit wait_input
+    text "Enter new x, y, or z (0 to quit):"
+    answer $new_val, 0
+    if $new_val > 0
+      text "Which one? (1=x, 2=y, 3=z):"
+      answer $which, 1
+      if $which = 1
+        $x = $new_val
+      end
+      if $which = 2
+        $y = $new_val
+      end
+      if $which = 3
+        $z = $new_val
+      end
+      arrow :compute
+    end
+end
+
+
+! =============================================================================
+! POLYFORMALISM NOTE
+! =============================================================================
+! Compare the three lessons above to the equivalent TypeScript Quilt:
+!
+!   const sheet = {
+!     name: 'reactive_3',
+!     cells: [
+!       { path: 'x', kind: 'value', value: 1 },
+!       { path: 'y', kind: 'value', value: 2 },
+!       { path: 'z', kind: 'value', value: 3 },
+!       { path: 'sum', kind: 'formula',
+!         fn: (ctx) => ctx.x + ctx.y + ctx.z },
+!       { path: 'on_sum_change', kind: 'listener', listens: 'sum',
+!         fn: (ctx) => console.log('sum changed:', ctx.sum) },
+!     ]
+!   };
+!
+! The Tutor version is more verbose but more debuggable. You can step
+! through the lesson frame by frame. The TypeScript version is more
+! concise but harder to trace. Both express the same model.
+!
+! KEY INSIGHT: The reactive engine is a state machine. Tutor's arrow
+! chain makes this explicit. TypeScript's callback chain hides it.
+! =============================================================================
