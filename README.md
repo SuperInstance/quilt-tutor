@@ -15,10 +15,12 @@
 </p>
 
 [![license](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](./LICENSE)
-[![version](https://img.shields.io/badge/version-0.1.0-orange.svg)](./package.json)
+[![status](https://img.shields.io/badge/status-essay%20%2B%20sketches-orange.svg)](#)
 [![tutor](https://img.shields.io/badge/language-Tutor-blue.svg)](https://en.wikipedia.org/wiki/TUTOR_(programming_language))
 [![plato](https://img.shields.io/badge/runs%20on-PLATO%20IV-purple.svg)](https://en.wikipedia.org/wiki/PLATO_(computer_system))
 [![agent--to--agent](https://img.shields.io/badge/agent--to--agent-orange.svg)](#)
+
+> **What is here:** this essay, `src/quilter.lesson` and `src/quilter.f`. They are written to be read; neither has been built or run. The runtime you can use is [quilt](https://github.com/SuperInstance/quilt).
 
 ---
 
@@ -46,7 +48,7 @@ Tutor's DNA is exactly Quilt's DNA:
 | `arrow` (goto) | `dependency` (reactive edge) |
 | `room` (shared space) | `instance` (federation node) |
 | `note file` (hypertext) | `cross-sheet reference` (federation) |
-| Fortran backend | `@quilt/c` (the low-level kernel) |
+| Fortran backend | [`quilt-c`](https://github.com/SuperInstance/quilt-c) (the low-level kernel) |
 
 Tutor was the first **agent-teaching-agent** system. Teachers wrote lessons. Lessons taught students. Students wrote notes. Notes were shared with other students. Other students learned from those notes. The system was a network of cells before the word "cell" meant a spreadsheet.
 
@@ -289,7 +291,7 @@ After implementing Quilt in Tutor, the following insights emerge:
 
 ## ✦ Try it right now
 
-The Tutor language is preserved in archives. To run Quilt in Tutor, you need:
+The Tutor language is preserved in archives. Nobody has run this lesson yet. To try, you would need:
 
 - A PLATO IV emulator (CDC Cyber 175 emulator exists)
 - The Tutor compiler
